@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Generador de Voucher Dinámico</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f0f2f5;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Forzado para que tanto formulario como voucher tengan el ancho ideal de celular */
+        .mobile-width {
+            width: 100%;
+            max-width: 375px; 
+        }
+
+        .container {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        h2, h3 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        h2 { font-size: 1.3rem; }
+        h3 { font-size: 1rem; margin-top: 10px; text-align: left; border-bottom: 1px solid #ddd; padding-bottom: 3px;}
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 0.85rem;
+        }
+
+        .row-inputs {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 10px;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        .btn-blue { background-color: #007bff; }
+        .btn-green { background-color: #28a745; }
+        
+        .btn-add {
+            background-color: #6c757d;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            margin-bottom: 10px;
+        }
+
+        /* --- ESTILOS DEL VOUCHER (Relación estricta de aspecto en contenedor e hijos) --- */
+        .voucher-wrapper {
+            aspect-ratio: 9 / 16; 
+            background: #ffffff;
+            border: 1px solid #e0e0e0;
+            padding: 25px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        .voucher-header {
+            text-align: center;
+            border-bottom: 2px dashed #bbb;
+            padding-bottom: 12px;
+        }
+
+        .voucher-header h1 {
+            font-size: 1.4rem;
+            color: #1a1a1a;
+            text-transform: uppercase;
+        }
+
+        .voucher-header p {
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .voucher-body {
+            flex-grow: 1;
+            margin-top: 15px;
+        }
+
+        .info-block {
+            margin-bottom: 12px;
+        }
+
+        .info-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #888;
+            font-weight: bold;
+        }
+
+        .info-value {
+            font-size: 0.95rem;
+            color: #222;
+        }
+
+        .concepts-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .concepts-table th, .concepts-table td {
+            text-align: left;
+            padding: 6px 2px;
+            font-size: 0.8rem;
+            word-break: break-word;
+        }
+
+        .concepts-table th {
+            border-bottom: 1px solid #333;
+            font-weight: bold;
+        }
+
+        .concepts-table td {
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .row-total-soles td {
+            border-top: 2px solid #333;
+            font-weight: bold;
+            padding-top: 8px;
+        }
+
+        .row-total-dolares td {
+            font-weight: bold;
+        }
+
+        .row-conversion td {
+            border-bottom: double 3px #333;
+            font-size: 0.72rem !important;
+            color: #666;
+            padding-bottom: 6px;
+        }
+
+        .text-right { text-align: right; }
+        .col-soles { color: #00875a; font-weight: 600; }
+        .col-dolares { color: #0052cc; font-weight: 600; }
+
+        .voucher-footer {
+            border-top: 2px dashed #bbb;
+            padding-top: 10px;
+            text-align: center;
+        }
+
+        .barcode {
+            margin: 5px auto 0 auto;
+            height: 35px;
+            width: 80%;
+            background: linear-gradient(90deg, #000 2px, transparent 2px, #000 4px, transparent 4px, #000 8px, transparent 5px, #000 12px);
+            background-size: 14px 100%;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container mobile-width">
+        <h2>Datos de Deuda</h2>
+        
+        <div class="form-group">
+            <label for="inputDeudor">Nombre del Deudor</label>
+            <input type="text" id="inputDeudor" placeholder="Ej. Juan Pérez">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 8px;" class="form-group">
+            <div>
+                <label for="inputEmision">Emisión (Fecha/Hora)</label>
+                <input type="datetime-local" id="inputEmision">
+            </div>
+            <div>
+                <label for="inputVencimiento">Vencimiento</label>
+                <input type="date" id="inputVencimiento">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="inputTC">Tipo de Cambio (Prex)</label>
+            <input type="number" id="inputTC" value="3.41" step="0.01">
+        </div>
+
+        <h3>Conceptos en Soles</h3>
+        <div id="wrapperSoles">
+            <div class="row-inputs">
+                <input type="text" class="soles-txt" placeholder="Ej. Servicio de Red">
+                <input type="number" class="soles-val" placeholder="S/. 0.00" oninput="actualizarVoucher()">
+            </div>
+        </div>
+        <button class="btn-action btn-add" onclick="agregarCampo('wrapperSoles', 'soles-txt', 'soles-val', 'S/.')">+ Añadir concepto Soles</button>
+
+        <h3>Conceptos en Dólares</h3>
+        <div id="wrapperDolares">
+            <div class="row-inputs">
+                <input type="text" class="dolares-txt" placeholder="Ej. Licencia Cloud">
+                <input type="number" class="dolares-val" placeholder="$ 0.00" oninput="actualizarVoucher()">
+            </div>
+        </div>
+        <button class="btn-action btn-add" onclick="agregarCampo('wrapperDolares', 'dolares-txt', 'dolares-val', '$')">+ Añadir concepto Dólares</button>
+
+        <button class="btn-action btn-blue" onclick="actualizarVoucher()">1. Actualizar Voucher</button>
+        <button class="btn-action btn-green" onclick="exportarJPEG()">2. Descargar Imagen (JPEG)</button>
+    </div>
+
+    <div class="voucher-wrapper mobile-width" id="voucher">
+        <div class="voucher-header">
+            <h1>Comprobante de deuda</h1>
+            <p></p>
+        </div>
+
+        <div class="voucher-body">
+            <div class="info-block">
+                <div class="info-label">Deudor</div>
+                <div class="info-value" id="vDeudor">---</div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between;">
+                <div class="info-block">
+                    <div class="info-label">F. Emisión</div>
+                    <div class="info-value" id="vEmision">--/--/---- --:--</div>
+                </div>
+                <div class="info-block" style="text-align: right;">
+                    <div class="info-label">F. Vencimiento</div>
+                    <div class="info-value" id="vVencimiento">--/--/----</div>
+                </div>
+            </div>
+
+            <table class="concepts-table">
+                <thead>
+                    <tr>
+                        <th>Concepto</th>
+                        <th class="text-right" style="width: 75px;">Soles (S/.)</th>
+                        <th class="text-right" style="width: 75px;">Dólares ($)</th>
+                    </tr>
+                </thead>
+                <tbody id="vTableBody">
+                    </tbody>
+                <tfoot>
+                    <tr class="row-total-soles">
+                        <td>TOTAL SOLES</td>
+                        <td class="text-right col-soles" id="vTotalSoles">0.00</td>
+                        <td class="text-right">-</td>
+                    </tr>
+                    <tr class="row-total-dolares">
+                        <td>TOTAL DÓLARES</td>
+                        <td class="text-right">-</td>
+                        <td class="text-right col-dolares" id="vTotalDolares">0.00</td>
+                    </tr>
+                    <tr class="row-conversion">
+                        <td id="vTxtCambio" colspan="3" class="text-right" style="font-style: italic;">
+                            Equiv. de USD en Soles (T.C. 3.41): S/. 0.00
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="voucher-footer">
+            <div class="barcode"></div>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar fecha y hora actual automáticamente
+        window.onload = function() {
+            const ahora = new Date();
+            const año = ahora.getFullYear();
+            const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+            const dia = String(ahora.getDate()).padStart(2, '0');
+            const horas = String(ahora.getHours()).padStart(2, '0');
+            const minutos = String(ahora.getMinutes()).padStart(2, '0');
+            
+            document.getElementById('inputEmision').value = `${año}-${mes}-${dia}T${horas}:${minutos}`;
+            actualizarVoucher();
+        }
+
+        // Añadir dinámicamente inputs en el formulario
+        function agregarCampo(containerId, txtClass, valClass, placeholderSign) {
+            const contenedor = document.getElementById(containerId);
+            const div = document.createElement('div');
+            div.className = 'row-inputs';
+            div.innerHTML = `
+                <input type="text" class="${txtClass}" placeholder="Otro concepto">
+                <input type="number" class="${valClass}" placeholder="${placeholderSign} 0.00" oninput="actualizarVoucher()">
+            `;
+            contenedor.appendChild(div);
+            actualizarVoucher();
+        }
+
+        function formatearFechaHora(datetimeCadena) {
+            if(!datetimeCadena) return "--/--/---- --:--";
+            const [fecha, hora] = datetimeCadena.split('T');
+            const f = fecha.split('-');
+            return `${f[2]}/${f[1]}/${f[0]} ${hora}`;
+        }
+
+        function formatearFecha(fechaCadena) {
+            if(!fechaCadena) return "--/--/----";
+            const f = fechaCadena.split('-');
+            return `${f[2]}/${f[1]}/${f[0]}`;
+        }
+
+        function actualizarVoucher() {
+            // Datos fijos del deudor y fechas
+            document.getElementById('vDeudor').innerText = document.getElementById('inputDeudor').value || '---';
+            document.getElementById('vEmision').innerText = formatearFechaHora(document.getElementById('inputEmision').value);
+            document.getElementById('vVencimiento').innerText = formatearFecha(document.getElementById('inputVencimiento').value);
+
+            const t_cambio = parseFloat(document.getElementById('inputTC').value) || 3.41;
+            const tBody = document.getElementById('vTableBody');
+            tBody.innerHTML = ''; // Limpiar tabla antigua
+
+            let totalSoles = 0;
+            let totalDolares = 0;
+
+            // Procesar dinámicamente todos los conceptos en Soles
+            const txtSoles = document.querySelectorAll('.soles-txt');
+            const valSoles = document.querySelectorAll('.soles-val');
+            txtSoles.forEach((el, index) => {
+                const nombre = el.value || `Concepto Soles ${index + 1}`;
+                const monto = parseFloat(valSoles[index].value) || 0;
+                totalSoles += monto;
+
+                if (el.value || valSoles[index].value) { // Solo añadir si tiene contenido escrito
+                    tBody.innerHTML += `
+                        <tr>
+                            <td>${nombre}</td>
+                            <td class="text-right col-soles">${monto.toFixed(2)}</td>
+                            <td class="text-right col-dolares">-</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            // Procesar dinámicamente todos los conceptos en Dólares
+            const txtDolares = document.querySelectorAll('.dolares-txt');
+            const valDolares = document.querySelectorAll('.dolares-val');
+            txtDolares.forEach((el, index) => {
+                const nombre = el.value || `Concepto Dólares ${index + 1}`;
+                const monto = parseFloat(valDolares[index].value) || 0;
+                totalDolares += monto;
+
+                if (el.value || valDolares[index].value) {
+                    tBody.innerHTML += `
+                        <tr>
+                            <td>${nombre}</td>
+                            <td class="text-right col-soles">-</td>
+                            <td class="text-right col-dolares">${monto.toFixed(2)}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            // Si la tabla queda completamente vacía visualmente, poner valores por defecto
+            if(tBody.innerHTML === '') {
+                tBody.innerHTML = `
+                    <tr><td>Concepto Soles 1</td><td class="text-right col-soles">0.00</td><td class="text-right">-</td></tr>
+                    <tr><td>Concepto Dólares 1</td><td class="text-right">-</td><td class="text-right col-dolares">0.00</td></tr>
+                `;
+            }
+
+            // Actualizar Totales del Voucher
+            document.getElementById('vTotalSoles').innerText = totalSoles.toFixed(2);
+            document.getElementById('vTotalDolares').innerText = totalDolares.toFixed(2);
+
+            // Calcular equivalencia de dólares a soles según T.C.
+            const conversionDolaresASoles = totalDolares * t_cambio;
+            document.getElementById('vTxtCambio').innerText = `Equiv. de USD en Soles (T.C. ${t_cambio.toFixed(2)}): S/. ${conversionDolaresASoles.toFixed(2)}`;
+        }
+
+        function exportarJPEG() {
+            actualizarVoucher();
+            const voucher = document.getElementById('voucher');
+
+            html2canvas(voucher, {
+                scale: 3, // Calidad alta para evitar distorsión en móviles
+                useCORS: true
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `Voucher_${document.getElementById('inputDeudor').value || 'Pago'}.jpg`;
+                link.href = canvas.toDataURL('image/jpeg', 0.9);
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>
+
